@@ -15,8 +15,8 @@ import { parseArgs } from "node:util";
 //   --number N        話数（既定: LISTEN 上の最大話数 + 1）
 //   --date YYYY-MM-DD 配信日（既定: 既存回の最終配信日より後の最初の月曜か木曜）
 //   --title / --description  タイトルと説明（既定: 「#N: 仮」/ TBD）
-//   --schedule        下書きではなく、配信日に自動公開される予約（status: scheduled + scheduled_at）で作る。
-//                     下書きは日時を持てない仕様なので、付けなければ配信日はダッシュボードで入れる
+//   --schedule        下書きではなく、配信日に自動公開される予約（status: scheduled）で作る。
+//                     付けなければ下書きのまま配信日だけ保存する（status: draft + scheduled_at）
 //                     https://listen.style/api-docs/episodes
 //   --update          作成済みの下書きの動画・サムネイルを差し替える（--title / --description も反映）
 //   --dry-run         話数・配信日を表示するだけで、何も送らない
@@ -353,19 +353,16 @@ if (!state.episodeId) {
 			visibility: "public",
 			episode_number: number,
 			media,
-			...(opts.schedule
-				? { status: "scheduled", scheduled_at: toIsoJst(releaseAt) }
-				: { status: "draft" }),
+			status: opts.schedule ? "scheduled" : "draft",
+			scheduled_at: toIsoJst(releaseAt),
 		},
 	);
 	state.episodeId = created.id;
 	save();
 	console.log(`created: ${created.id} "${created.title}" (${created.status})`);
-	if (!opts.schedule) {
-		console.log("draft has no release date: set it on the LISTEN dashboard");
-	} else if (Date.parse(created.scheduled_at ?? "") !== releaseAt.getTime()) {
+	if (Date.parse(created.published_at ?? "") !== releaseAt.getTime()) {
 		console.warn(
-			`warning: scheduled_at=${created.scheduled_at} differs from ${toIsoJst(releaseAt)}`,
+			`warning: published_at=${created.published_at} differs from ${toIsoJst(releaseAt)}`,
 		);
 	}
 } else {

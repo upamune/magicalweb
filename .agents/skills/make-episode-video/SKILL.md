@@ -141,7 +141,8 @@ nohup bun scripts/render-episode.mjs N > /tmp/render-N.log 2>&1 &
   - タイトルに「#N:」は付けない。説明は既存回（API で GET）と同じ HTML の定型で埋める:
     `<p>今回は「…」について話しました。</p><p>トピック / トピック … <br /><br /><strong>▼ 告知</strong>…</p>` に
     番組紹介・お便りの定型ブロック。告知（イベント・技術書典など）は直近の回からそのときのものを引き継ぐ
-  - 下書きは配信日を持てない仕様（https://listen.style/api-docs/episodes ）。日付はダッシュボードで入れてもらう。
+  - 下書きは作成時に `status: "draft"` + `scheduled_at` で配信日を保存する（予約にはならない。https://listen.style/api-docs/episodes ）。
+    PATCH で下書きのまま日付を変える方法は文書にないので、作成後の日付変更はダッシュボードで。
     `--schedule` は予約（自動公開）になるので、頼まれたときだけ
   - 作成後の差し替えは `--update`（動画・サムネイル・タイトル・説明）。状態は `out/listen-draft-<ファイル名>.json` に
     ファイル名ごとに残るので、mp3 で作った回を mp4 にするときは `episodeId` などをコピーした状態ファイルを先に作る
