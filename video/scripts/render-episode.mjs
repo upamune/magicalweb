@@ -46,8 +46,8 @@ if (!Number.isInteger(Number(concurrency)) || Number(concurrency) <= 0)
 	throw new Error("--concurrency must be a positive integer");
 validatePreparedVideo(data, path.join(videoDir, "public"));
 
-// 実写区間はタイトル層を出さない区間を挟むので、重ね合わせは音声だけの回に限る
-const layered = !data.videoSegments?.length;
+// 実写区間はタイトル層を出さない区間を挟み、商品スライドの回はタイトル層を使わないので、重ね合わせは音声だけの回に限る
+const layered = !data.videoSegments?.length && !data.deck;
 // 上段のタイトルは最初の発話から 4 + 12 フレームでポップインし終わる。余裕を見てそこまで描き、以降は最後の1枚を出し続ける
 const TITLE_SETTLE_FRAMES = 24;
 

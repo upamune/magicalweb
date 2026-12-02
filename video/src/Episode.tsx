@@ -6,6 +6,7 @@ import {
 	useVideoConfig,
 } from "remotion";
 import { ClassicEpisodeView } from "./episode/ClassicEpisodeView";
+import { SlideEpisodeView } from "./episode/Deck";
 import { StreetVideoView } from "./episode/StreetVideoView";
 import { validateLocationCues } from "./episode/locationTimeline.mjs";
 import {
@@ -24,6 +25,13 @@ export const Episode: React.FC<{ data: EpisodeData; layer?: EpisodeLayer }> = ({
 	validateVideoSegments(data.videoSegments, data.durationSec, fps);
 	validateLocationCues(data.locationCues, data.durationSec);
 	const segment = findActiveVideoSegment(data.videoSegments ?? [], t);
+	if (data.deck)
+		return (
+			<AbsoluteFill>
+				<Audio src={staticFile(data.audioFile)} />
+				<SlideEpisodeView data={data} deck={data.deck} t={t} />
+			</AbsoluteFill>
+		);
 	return (
 		<AbsoluteFill>
 			<Audio src={staticFile(data.audioFile)} />

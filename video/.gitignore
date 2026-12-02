@@ -11,3 +11,4 @@ public/episode-video-*
 __pycache__/
 *.pyc
 logs/
+public/products/

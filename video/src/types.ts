@@ -58,6 +58,43 @@ export interface EpisodeLocationCue {
 	style?: LocationLabelStyle;
 }
 
+// 買ったもの回: 音声だけの画面の代わりに、話に合わせて商品スライドをページ送りする（#297 の形）
+export interface DeckTag {
+	label: string;
+	price?: number;
+	// price の代わりに大きく出す一言
+	text?: string;
+	strike?: string;
+	notes?: string[];
+	sticker?: string;
+}
+
+export interface DeckItem {
+	id: string;
+	// public/ 配下。写真は白背景のまま、sticker は白縁取りの切り抜き（サムネイル用）
+	image: string;
+	sticker?: string;
+	brand: string;
+	name: string;
+	url?: string;
+	tag: DeckTag;
+}
+
+// slide は "cover" / "ending" / DeckItem.id。build-episode.mjs が文字起こしの一句から startSec を決める
+export interface DeckCue {
+	startSec: number;
+	slide: string;
+}
+
+export interface EpisodeDeck {
+	owner: "michiru" | "upamune";
+	period: string;
+	cover: { lines: string[]; highlight: string; note?: string };
+	ending: { lines: string[]; highlight: string; note?: string };
+	items: DeckItem[];
+	cues: DeckCue[];
+}
+
 export interface EpisodeData {
 	episode: ClipData["episode"];
 	audioFile: string;
@@ -71,4 +108,5 @@ export interface EpisodeData {
 	guest?: ClipData["guest"];
 	videoSegments?: EpisodeVideoSegment[];
 	locationCues?: EpisodeLocationCue[];
+	deck?: EpisodeDeck;
 }

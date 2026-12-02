@@ -2,6 +2,7 @@ import { Composition } from "remotion";
 import { Clip, FPS } from "./Clip";
 import { Episode } from "./Episode";
 import clipData from "./data/clip.json";
+import { DeckThumbnail, type DeckThumbnailProps } from "./episode/Deck";
 import {
 	HighlightTitle,
 	type HighlightTitleProps,
@@ -59,6 +60,21 @@ const liveShortPlaceholder: LiveShortProps = {
 	series: "モロッコ旅行 中編",
 	hookLines: ["モロッコで一番人気の", "ジュースは何味？"],
 	captions: [],
+};
+
+// 買ったもの回のサムネイル。実際のデッキとステッカー配置は --props で渡す
+const deckThumbnailPlaceholder: DeckThumbnailProps = {
+	number: data.episode.number,
+	deck: {
+		owner: "upamune",
+		period: "",
+		cover: { lines: [], highlight: "" },
+		ending: { lines: [], highlight: "" },
+		items: [],
+		cues: [],
+	},
+	hook: "",
+	stickers: [],
 };
 
 export const RemotionRoot: React.FC = () => {
@@ -151,6 +167,15 @@ export const RemotionRoot: React.FC = () => {
 				width={1280}
 				height={720}
 				defaultProps={thumbnail293}
+			/>
+			<Composition
+				id="DeckThumbnail"
+				component={DeckThumbnail}
+				durationInFrames={1}
+				fps={30}
+				width={1920}
+				height={1080}
+				defaultProps={deckThumbnailPlaceholder}
 			/>
 			<Composition
 				id="LiveShort"

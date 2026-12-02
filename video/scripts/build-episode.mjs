@@ -35,6 +35,8 @@ const transcriptArg = opt("--transcript", null);
 const episodeMetaArg = opt("--episode-meta", null);
 // ゲスト回: --guest 黄身子:guest-kimiko.png と --speakers <ID>=guest で、画面の左のアバターと字幕色をゲストにする
 const [guestName, guestAvatar] = opt("--guest", "").split(":");
+// 買ったもの回: --deck deck.json で商品スライドをページ送りする画面にする（cues の at は文字起こしの一句）
+const deckArg = opt("--deck", null);
 const noProofread = argv.includes("--no-proofread");
 if (noProofread) argv.splice(argv.indexOf("--no-proofread"), 1);
 const keepSilence = argv.includes("--keep-silence");
@@ -913,7 +915,41 @@ const data = {
 	envelope,
 	pages,
 	...(guestName && { guest: { name: guestName, avatar: guestAvatar } }),
+	...(deckArg && { deck: loadDeck(deckArg) }),
 };
+
+// 各スライドは、その一句を含むページの0.3秒前に切り替える。一句は直前の切り替えより後ろから探す
+function loadDeck(file) {
+	const { cues, ...deck } = JSON.parse(fs.readFileSync(file, "utf8"));
+	for (const item of deck.items)
+		for (const src of [item.image, item.sticker].filter(Boolean))
+			if (!fs.existsSync(path.join(videoDir, "public", src)))
+				throw new Error(`Deck image not found: public/${src}`);
+	const ids = new Set(["cover", "ending", ...deck.items.map((i) => i.id)]);
+	const resolved = [{ startSec: 0, slide: "cover" }];
+	for (const { at, slide } of cues) {
+		if (!ids.has(slide)) throw new Error(`Unknown deck slide: ${slide}`);
+		const after = resolved.at(-1).startSec;
+		const page = pages.find(
+			(p) =>
+				p.start >= after &&
+				p.lines
+					.flat()
+					.map((w) => w.text)
+					.join("")
+					.includes(at),
+		);
+		if (!page) throw new Error(`Deck cue not found after ${after}s: ${at}`);
+		resolved.push({
+			startSec: round(Math.max(after, page.start - 0.3)),
+			slide,
+		});
+	}
+	console.error(
+		resolved.map((c) => `${c.startSec.toFixed(1)}s ${c.slide}`).join("\n"),
+	);
+	return { ...deck, cues: resolved };
+}
 
 // 行数を増やさない範囲で最大幅を詰め、行の長さをそろえる（「冷笑|野郎」のような泣き別れを避ける）
 function wrapTitle(text, max) {

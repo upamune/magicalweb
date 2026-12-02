@@ -25,8 +25,12 @@ import soundfile as sf
 SILENCE_DB, SILENCE_MIN, SILENCE_PAD = -28, 1.2, 0.2
 FADE_SEC = 0.005
 OP_VOICE_START = 8.0
-# 声が入る前の OP だけを下げる。+8dB のままだと本編の会話より約6dB大きかった（#305 実測: OP冒頭 -12.3 LUFS、会話 約-18 LUFS）
+# 声が入る前の OP だけを下げる（OP の形。声の下の音量との差を決める）
 OP_INTRO_DB = -6
+# OP は声をラウドネス合わせしたあとに重ね、声の入る前の部分を目標ラウドネスからこの差に置く。
+# 一緒にゲインとリミッターを通すと、声だけ削られて OP が会話より約6dB大きく残った（#305〜#309）
+OP_INTRO_LU = -1.5
+CUT_GAP = 0.4
 VOICE_DELAY = 7.8
 OP_ENV = Path(__file__).resolve().parents[2] / "make-live-action-video/scripts/op_env.py"
 
@@ -91,8 +95,9 @@ def read_mono(path):
     return x.mean(axis=1), rate
 
 
-def loudness(path):
-    log = run("ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-")
+def loudness(path, duration=None):
+    head = ["-t", str(duration)] if duration else []
+    log = run("ffmpeg", "-hide_banner", "-nostats", *head, "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-")
     integrated = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1])
     peak = float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", log)[-1])
     return integrated, peak
@@ -132,19 +137,37 @@ def cmd_master(args):
     run("uv", "run", str(OP_ENV), str(op), str(OP_VOICE_START), "--intro-db", str(OP_INTRO_DB))
     delay = int(VOICE_DELAY * 1000)
     run("ffmpeg", "-y", "-v", "error", "-ss", str(args.trim), "-i", str(work / "voice.wav"), "-af", f"aresample=48000,adelay={delay}|{delay}", "-c:a", "pcm_f32le", str(work / "voice_trim.wav"))
-    raw = work / "master_raw.wav"
-    run("ffmpeg", "-y", "-v", "error", "-i", str(work / "voice_trim.wav"), "-i", str(op), "-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0:duration=longest[m]", "-map", "[m]", "-c:a", "pcm_f32le", str(raw))
+    if args.cut:
+        # 声だけから切るので、OP は途切れずに流れる。切れ目には CUT_GAP 秒の無音を置く
+        x, rate = read_mono(work / "voice_trim.wav")
+        spans = sorted(tuple(map(float, c.split("-"))) for c in args.cut)
+        parts, pos = [], 0
+        for a, b in spans:
+            parts += [fade_edges(x[pos : int(a * rate)].copy(), rate), np.zeros(int(CUT_GAP * rate), dtype=x.dtype)]
+            pos = int(b * rate)
+        parts.append(fade_edges(x[pos:].copy(), rate))
+        sf.write(work / "voice_trim.wav", np.concatenate(parts), rate, subtype="FLOAT")
+        print(f"cut: {', '.join(args.cut)} (each replaced by {CUT_GAP}s of silence)")
+    op_gain = args.target + OP_INTRO_LU - loudness(op, OP_VOICE_START - 0.5)[0]
+    limiter = "alimiter=limit=0.7:level=disabled:attack=5:release=50"
 
-    # リミッターで上がりきらないぶんを、書き出した mp3 を測り直して詰める
-    integrated = loudness(raw)[0]
+    # 声だけをゲインとリミッターで目標に合わせる。リミッターで上がりきらないぶんは測り直して詰める
+    voice = work / "voice_master.wav"
+    integrated = loudness(work / "voice_trim.wav")[0]
     gain = 0.0
     for _ in range(5):
         gain += args.target - integrated
-        run("ffmpeg", "-y", "-v", "error", "-i", str(raw), "-af", f"volume={gain:.2f}dB,alimiter=limit=0.7:level=disabled:attack=5:release=50", "-c:a", "pcm_s16le", str(work / "master.wav"))
-        run("ffmpeg", "-y", "-v", "error", "-i", str(work / "master.wav"), "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", args.out)
-        integrated, peak = loudness(args.out)
+        run("ffmpeg", "-y", "-v", "error", "-i", str(work / "voice_trim.wav"), "-af", f"volume={gain:.2f}dB,{limiter}", "-c:a", "pcm_f32le", str(voice))
+        integrated = loudness(voice)[0]
         if abs(integrated - args.target) <= 0.15:
             break
+    run(
+        "ffmpeg", "-y", "-v", "error", "-i", str(voice), "-i", str(op), "-filter_complex",
+        f"[1:a]volume={op_gain:.2f}dB[op];[0:a][op]amix=inputs=2:normalize=0:duration=longest,{limiter}[m]",
+        "-map", "[m]", "-c:a", "pcm_s16le", str(work / "master.wav"),
+    )
+    run("ffmpeg", "-y", "-v", "error", "-i", str(work / "master.wav"), "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "48000", args.out)
+    integrated, peak = loudness(args.out)
     duration = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", args.out], capture_output=True, text=True, check=True).stdout)
     print(f"master: {args.out} {duration:.1f}s, gain {gain:.2f} dB, {integrated} LUFS, peak {peak} dBFS")
 
@@ -200,6 +223,7 @@ def main():
     p.add_argument("out", help="e.g. video/transcripts/ep-N.mp3")
     p.add_argument("--trim", type=float, required=True, help="seconds to cut from the head of voice.wav (just before the opening line)")
     p.add_argument("--target", type=float, default=-17.0, help="integrated loudness of the mp3 in LUFS")
+    p.add_argument("--cut", action="append", default=[], help="START-END seconds on the output timeline to drop from the voice (repeatable)")
     p.set_defaults(func=cmd_master)
     p = sub.add_parser("speakers", help="assign speakers from the separate tracks")
     p.add_argument("work")

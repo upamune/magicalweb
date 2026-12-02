@@ -37,8 +37,12 @@ T=.agents/skills/make-episode-video/scripts/tracks.py
 uv run $T mix <mready の epN_* フォルダ> <work>                 # ゲート→ミックス→無音カット。<work>/head.mp3（冒頭1分）も書く
 # head.mp3 を ElevenLabs で文字起こしし、「マヂカル.fm は関西人の〜」の名乗りの直前の秒数を決める。
 # 名乗り前の音量チェックや言い直しは切る。名乗り自体の噛み・言い直しは面白いので残す
-uv run $T master <work> video/transcripts/ep-N.mp3 --trim <秒>  # 冒頭カット→OP（op_env.py、声は8秒目から。声の前だけ `--intro-db -6`）→ -17 LUFS の mp3
+uv run $T master <work> video/transcripts/ep-N.mp3 --trim <秒>  # 冒頭カット→声を -17 LUFS に合わせる→OP（op_env.py、声は8秒目から）を声の入る前が -18.5 LUFS になるよう重ねて mp3
 ```
+
+本編の一部を切るときは `--cut 開始-終了`（出力の時刻。複数可）。声だけから切るので OP は途切れず、切れ目には0.4秒の無音が入る。
+切る位置は声の切れ目に合わせる（`voice.wav` の 40ms ごとの音量で谷を探す）。文字起こしは切った区間のセグメントを消し、後ろの時刻を詰める
+（#307 で配信順が入れ替わり「前回は〜」を切った）。
 
 続けて全体を ElevenLabs に送り、話者は**トラックの音量で決め直す**（ミックス上の diarize はほぼ1人に寄って使えない）:
 
@@ -81,6 +85,27 @@ bun scripts/build-episode.mjs N
   （アバターは `public/guest-*.png`）。左のアバターと字幕色がゲストになり、`build-vtt.mjs` の話者名もゲスト名になる。
   ゲストが「みちるさん」と呼ぶのは本人の呼び方なので直さない（`build-episode.mjs` がうぱの発話だけ「みちるださん」にする）
 - 生成物 `src/data/episode.json` / `public/episode.mp3` は git 管理外
+
+#### 買ったもの回（商品スライド）
+
+ブラックフライデーやセールで買ったものを紹介する回は、音声だけの画面ではなく #297 と同じ
+「商品スライドを話に合わせてページ送りし、下にテロップ」の動画にする（#307・#308 で指定された）。
+`--deck deck.json` を付けると `src/episode/Deck.tsx` の表紙・商品・まとめスライドになり、タイトル層の重ね合わせは使わない。
+スライドとサムネイルには話数（#N）が入るので、**配信順が入れ替わって話数が変わったら全部描き直す**（タイトルは入らないので変えても描き直し不要）。
+
+- 商品は文字起こしから拾う。写真は Amazon の検索結果・商品ページを curl で取れる（`"hiRes"` の URL）。
+  `public/products/<id>.jpg` に置く（公開リポジトリなので git 管理外）
+- 値段は話した額（定価→セール価格、割引率、1袋あたり）だけを載せる。話していない商品は `tag.text` に一言を出す
+- `cues` の `at` は文字起こしの一句（REPLACEMENTS 適用後、字幕1ページ内に収まる文字列）。直前の切り替えより後ろから探し、
+  そのページの0.3秒前に切り替える。表紙は0秒に自動で入る。`cover` / `ending` に戻してもよい
+- サムネイルは `DeckThumbnail`。番組のテイストに合わせず、よくあるセール購入品動画の組み（黒地に「BLACK FRIDAY」、
+  赤帯の「購入品紹介」、太字の一言、白縁取りの商品ステッカーに割引バッジ）にする。吹き出しの一言は入れない（#307・#308 で外した）。
+  ライト版は `theme: "light"` だが、#307・#308 はダークを選んだ。ステッカーは白背景を角から flood fill で抜いて
+  縁を太らせる（`magick in.jpg -alpha set -fuzz 6% -fill none -draw "alpha 0,0 floodfill" … -morphology Dilate Disk:18`）。
+  `bunx remotion still src/index.ts DeckThumbnail out/magicalfm-N-thumbnail.png --props=thumb.json`
+  （`thumb.json` は `{number, deck: episode.json の data.deck, hook: "総額80万円", stickers: [{id,x,y,w,r,z,badge?:{text:"20%\nOFF",x,y,size?}}]}`。
+  バッジの数字は放送で話した値だけ）
+- LISTEN の説明には #297 と同じく「【〜が買ったもの】」の節を足し、商品名と Amazon のリンクを並べる（型番まで特定できたものだけ）
 
 ### 3. 表記チェック（重要）
 

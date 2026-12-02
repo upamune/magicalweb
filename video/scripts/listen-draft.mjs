@@ -262,12 +262,20 @@ async function uploadFile(file, type, contentType) {
 }
 
 async function uploadOnce(key, file, type, contentType) {
+	// 作り直したファイルを --update で上げ直すとき、前のアップロードを使い回さないよう中身の目印も比べる
+	const { size, mtimeMs } = fs.statSync(file);
 	const cached = state.uploads?.[key];
-	if (cached && Date.now() - cached.at < UPLOAD_TTL_MS) return cached.path;
+	if (
+		cached &&
+		cached.size === size &&
+		cached.mtimeMs === mtimeMs &&
+		Date.now() - cached.at < UPLOAD_TTL_MS
+	)
+		return cached.path;
 	const uploaded = await uploadFile(file, type, contentType);
 	state.uploads = {
 		...state.uploads,
-		[key]: { path: uploaded, at: Date.now() },
+		[key]: { path: uploaded, at: Date.now(), size, mtimeMs },
 	};
 	save();
 	return uploaded;
