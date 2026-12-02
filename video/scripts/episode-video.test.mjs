@@ -299,6 +299,26 @@ test("render cache invalidates on content, props, source, and chunk options", ()
 		}
 		assert.notEqual(renderFingerprint(root, props, { chunk: 1000 }), original);
 		assert.equal(hashFile(props).length, 64);
+
+		const writeProps = (title, text) =>
+			fs.writeFileSync(
+				props,
+				JSON.stringify({
+					data: { episode: { number: 1, title }, pages: [{ text }] },
+				}),
+			);
+		const layerKeys = () => [
+			renderFingerprint(root, props, { chunk: 2000, layer: "base" }),
+			renderFingerprint(root, props, { layer: "title", last: 10 }),
+		];
+		writeProps("old", "hello");
+		const [base, title] = layerKeys();
+		writeProps("new", "hello");
+		const [baseRetitled, titleRetitled] = layerKeys();
+		assert.equal(baseRetitled, base);
+		assert.notEqual(titleRetitled, title);
+		writeProps("old", "changed");
+		assert.notEqual(layerKeys()[0], base);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}

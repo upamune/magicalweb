@@ -15,7 +15,7 @@ import {
 	Sticker,
 } from "../Clip";
 import { C } from "../tokens";
-import type { CaptionPage, EpisodeData } from "../types";
+import type { CaptionPage, EpisodeData, EpisodeLayer } from "../types";
 
 const SIDE = 72;
 
@@ -64,10 +64,13 @@ function EnvelopeBars({
 	);
 }
 
-export const ClassicEpisodeView: React.FC<{ data: EpisodeData; t: number }> = ({
-	data,
-	t,
-}) => {
+export const ClassicEpisodeView: React.FC<{
+	data: EpisodeData;
+	t: number;
+	layer?: EpisodeLayer;
+}> = ({ data, t, layer = "full" }) => {
+	const showBase = layer !== "title";
+	const showTitle = layer !== "base";
 	const { fps, durationInFrames } = useVideoConfig();
 	const frame = Math.round(t * fps);
 
@@ -128,80 +131,88 @@ export const ClassicEpisodeView: React.FC<{ data: EpisodeData; t: number }> = ({
 	return (
 		<AbsoluteFill
 			style={{
-				backgroundColor: C[data.bg],
-				backgroundImage: `radial-gradient(circle, ${C.ink}24 6px, transparent 6px)`,
-				backgroundSize: "54px 54px",
+				...(showBase
+					? {
+							backgroundColor: C[data.bg],
+							backgroundImage: `radial-gradient(circle, ${C.ink}24 6px, transparent 6px)`,
+							backgroundSize: "54px 54px",
+						}
+					: {}),
 				fontFamily: BODY,
 			}}
 		>
-			<div
-				style={{
-					position: "absolute",
-					top: 0,
-					left: 0,
-					right: 0,
-					height: 18,
-					backgroundColor: C.card,
-					borderBottom: `5px solid ${C.ink}`,
-				}}
-			>
+			{showBase && (
 				<div
 					style={{
-						width: `${progress * 100}%`,
-						height: "100%",
-						backgroundColor: C.tangerine,
+						position: "absolute",
+						top: 0,
+						left: 0,
+						right: 0,
+						height: 18,
+						backgroundColor: C.card,
+						borderBottom: `5px solid ${C.ink}`,
 					}}
-				/>
-			</div>
+				>
+					<div
+						style={{
+							width: `${progress * 100}%`,
+							height: "100%",
+							backgroundColor: C.tangerine,
+						}}
+					/>
+				</div>
+			)}
 
 			{/* タイトル行: 話数 → タイトル → 日付 */}
-			<div
-				style={{
-					position: "absolute",
-					top: 80,
-					left: SIDE,
-					right: SIDE,
-					display: "flex",
-					alignItems: "center",
-					gap: 28,
-				}}
-			>
-				<Sticker entrance={stickerIn}>#{data.episode.number}</Sticker>
+			{showTitle && (
 				<div
 					style={{
-						backgroundColor: C.card,
-						border: `7px solid ${C.ink}`,
-						borderRadius: 40,
-						boxShadow: `12px 12px 0 ${C.ink}`,
-						padding: "18px 40px",
-						fontFamily: DISPLAY,
-						fontSize: 44,
-						color: C.ink,
-						whiteSpace: "nowrap",
-						minWidth: 0,
-						overflow: "hidden",
-						textOverflow: "ellipsis",
-						transform: `scale(${0.9 + titleIn * 0.1})`,
-						opacity: titleIn,
+						position: "absolute",
+						top: 80,
+						left: SIDE,
+						right: SIDE,
+						display: "flex",
+						alignItems: "center",
+						gap: 28,
 					}}
 				>
-					{data.episode.titleLines.join("")}
+					<Sticker entrance={stickerIn}>#{data.episode.number}</Sticker>
+					<div
+						style={{
+							backgroundColor: C.card,
+							border: `7px solid ${C.ink}`,
+							borderRadius: 40,
+							boxShadow: `12px 12px 0 ${C.ink}`,
+							padding: "18px 40px",
+							fontFamily: DISPLAY,
+							fontSize: 44,
+							color: C.ink,
+							whiteSpace: "nowrap",
+							minWidth: 0,
+							overflow: "hidden",
+							textOverflow: "ellipsis",
+							transform: `scale(${0.9 + titleIn * 0.1})`,
+							opacity: titleIn,
+						}}
+					>
+						{data.episode.titleLines.join("")}
+					</div>
+					<div
+						style={{
+							fontWeight: 700,
+							fontSize: 30,
+							color: C.ink,
+							opacity: 0.72 * stickerIn,
+							whiteSpace: "nowrap",
+							flexShrink: 0,
+						}}
+					>
+						{data.episode.date}
+					</div>
 				</div>
-				<div
-					style={{
-						fontWeight: 700,
-						fontSize: 30,
-						color: C.ink,
-						opacity: 0.72 * stickerIn,
-						whiteSpace: "nowrap",
-						flexShrink: 0,
-					}}
-				>
-					{data.episode.date}
-				</div>
-			</div>
+			)}
 
-			{/* セリフ枠: 常時表示。中身だけ切り替える */}
+			{/* セリフ枠: 常時表示。中身だけ切り替える。title 層では枠を透明にして、位置を揃えたまま中身だけ描く */}
 			<div
 				style={{
 					position: "absolute",
@@ -218,10 +229,10 @@ export const ClassicEpisodeView: React.FC<{ data: EpisodeData; t: number }> = ({
 						width: "100%",
 						boxSizing: "border-box",
 						minHeight: 380,
-						backgroundColor: C.card,
-						border: `8px solid ${C.ink}`,
+						backgroundColor: showBase ? C.card : "transparent",
+						border: `8px solid ${showBase ? C.ink : "transparent"}`,
 						borderRadius: 48,
-						boxShadow: `16px 16px 0 ${C.ink}`,
+						boxShadow: showBase ? `16px 16px 0 ${C.ink}` : "none",
 						padding: "64px 72px",
 						fontFamily: DISPLAY,
 						fontSize: isShort ? 108 : 72,
@@ -233,108 +244,111 @@ export const ClassicEpisodeView: React.FC<{ data: EpisodeData; t: number }> = ({
 						gap: 10,
 					}}
 				>
-					{beforeFirstSpeech ? (
-						<div
-							style={{
-								width: "100%",
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								gap: 32,
-							}}
-						>
-							<Sticker entrance={1}>#{data.episode.number}</Sticker>
-							<div style={{ fontSize: 88 }}>
-								{data.episode.titleLines.map((line) => (
-									<div key={line}>{line}</div>
-								))}
-							</div>
-						</div>
-					) : (
-						page?.lines.map((line, li) => (
-							<div
-								key={String(li)}
-								style={{
-									display: "flex",
-									flexWrap: "nowrap",
-									justifyContent: isShort ? "center" : "flex-start",
-								}}
-							>
-								{line.map((word, wi) => (
-									<CaptionWord key={String(wi)} word={word} t={t} />
-								))}
-							</div>
-						))
-					)}
+					{beforeFirstSpeech
+						? showTitle && (
+								<div
+									style={{
+										width: "100%",
+										display: "flex",
+										alignItems: "center",
+										justifyContent: "center",
+										gap: 32,
+									}}
+								>
+									<Sticker entrance={1}>#{data.episode.number}</Sticker>
+									<div style={{ fontSize: 88 }}>
+										{data.episode.titleLines.map((line) => (
+											<div key={line}>{line}</div>
+										))}
+									</div>
+								</div>
+							)
+						: showBase &&
+							page?.lines.map((line, li) => (
+								<div
+									key={String(li)}
+									style={{
+										display: "flex",
+										flexWrap: "nowrap",
+										justifyContent: isShort ? "center" : "flex-start",
+									}}
+								>
+									{line.map((word, wi) => (
+										<CaptionWord key={String(wi)} word={word} t={t} />
+									))}
+								</div>
+							))}
 				</div>
 			</div>
 
 			{/* 下段: ブランド + 経過時間 / 話者 + 波形 */}
-			<div
-				style={{
-					position: "absolute",
-					bottom: 60,
-					left: SIDE,
-					right: SIDE,
-					display: "flex",
-					alignItems: "center",
-					gap: 40,
-					opacity: brandIn,
-				}}
-			>
-				<Img
-					src={staticFile("artwork.png")}
-					style={{
-						width: 96,
-						height: 96,
-						borderRadius: 9999,
-						border: `7px solid ${C.ink}`,
-						boxShadow: `8px 8px 0 ${C.ink}`,
-					}}
-				/>
+			{showBase && (
 				<div
 					style={{
-						fontFamily: DISPLAY,
-						fontSize: 50,
-						color: C.ink,
+						position: "absolute",
+						bottom: 60,
+						left: SIDE,
+						right: SIDE,
 						display: "flex",
-						whiteSpace: "nowrap",
+						alignItems: "center",
+						gap: 40,
+						opacity: brandIn,
 					}}
 				>
-					マヂカル<span style={{ color: C.tangerine }}>.fm</span>
+					<Img
+						src={staticFile("artwork.png")}
+						style={{
+							width: 96,
+							height: 96,
+							borderRadius: 9999,
+							border: `7px solid ${C.ink}`,
+							boxShadow: `8px 8px 0 ${C.ink}`,
+						}}
+					/>
+					<div
+						style={{
+							fontFamily: DISPLAY,
+							fontSize: 50,
+							color: C.ink,
+							display: "flex",
+							whiteSpace: "nowrap",
+						}}
+					>
+						マヂカル<span style={{ color: C.tangerine }}>.fm</span>
+					</div>
+					<div
+						style={{
+							fontWeight: 700,
+							fontSize: 28,
+							color: C.ink,
+							opacity: 0.65,
+							fontVariantNumeric: "tabular-nums",
+							whiteSpace: "nowrap",
+							flexShrink: 0,
+						}}
+					>
+						{formatTime(t)} / {formatTime(data.durationSec)}
+					</div>
+					<div style={{ flexGrow: 1 }} />
+					<SpeakerAvatar
+						{...(data.guest ?? HOSTS.michiru)}
+						active={activeSpeaker === (data.guest ? "guest" : "michiru")}
+						activeSinceFrame={speakerSince}
+						frame={frame}
+						fps={fps}
+					/>
+					<div style={{ width: 300 }}>
+						<EnvelopeBars envelope={data.envelope} frame={frame} />
+					</div>
+					<SpeakerAvatar
+						{...HOSTS.upamune}
+						active={activeSpeaker === "upamune"}
+						activeSinceFrame={speakerSince}
+						frame={frame}
+						fps={fps}
+					/>
 				</div>
-				<div
-					style={{
-						fontWeight: 700,
-						fontSize: 28,
-						color: C.ink,
-						opacity: 0.65,
-						fontVariantNumeric: "tabular-nums",
-						whiteSpace: "nowrap",
-						flexShrink: 0,
-					}}
-				>
-					{formatTime(t)} / {formatTime(data.durationSec)}
-				</div>
-				<div style={{ flexGrow: 1 }} />
-				<SpeakerAvatar
-					{...(data.guest ?? HOSTS.michiru)}
-					active={activeSpeaker === (data.guest ? "guest" : "michiru")}
-					activeSinceFrame={speakerSince}
-					frame={frame}
-					fps={fps}
-				/>
-				<div style={{ width: 300 }}>
-					<EnvelopeBars envelope={data.envelope} frame={frame} />
-				</div>
-				<SpeakerAvatar
-					{...HOSTS.upamune}
-					active={activeSpeaker === "upamune"}
-					activeSinceFrame={speakerSince}
-					frame={frame}
-					fps={fps}
-				/>
-			</div>
+			)}
 		</AbsoluteFill>
 	);
 };

@@ -117,6 +117,8 @@ export function validatePreparedVideo(data, publicDir) {
 
 // Include every local public asset: avatars/artwork affect frames just like video.
 // Sorting gives stable keys; hashes follow symlinks so replacing targets invalidates cache.
+// The caller passes whatever of its own settings shapes the frames (composition, chunk size) in options,
+// so editing how chunks are joined afterwards does not discard them.
 export function renderFingerprint(videoDir, propsPath, options) {
 	const hash = createHash("sha256");
 	hash.update(JSON.stringify({ version: 1, ...options }));
@@ -129,17 +131,23 @@ export function renderFingerprint(videoDir, propsPath, options) {
 			.sort((a, b) => a.name.localeCompare(b.name))) {
 			const file = path.join(directory, entry.name);
 			const label = `${prefix}/${entry.name}`;
+			// src/data holds generated props (episode.json, clip.json); the episode reads them only through propsPath
+			if (label === "src/data" || file === path.resolve(propsPath)) continue;
 			if (entry.isDirectory()) walk(file, label);
 			else if (fs.statSync(file).isFile()) include(file, label);
 		}
 	}
-	include(propsPath, "props");
+	// The base layer never draws episode metadata, so a title change must not discard its chunks.
+	if (options.layer === "base") {
+		const props = JSON.parse(fs.readFileSync(propsPath, "utf8"));
+		const { episode, ...rest } = props.data;
+		hash.update(JSON.stringify(["props", { ...props, data: rest }]));
+	} else include(propsPath, "props");
 	for (const dir of ["src", "public"]) walk(path.join(videoDir, dir), dir);
 	for (const name of [
 		"package.json",
 		"bun.lock",
 		"remotion.config.ts",
-		"scripts/render-episode.mjs",
 		"scripts/lib/episode-video.mjs",
 	])
 		include(path.join(videoDir, name), name);

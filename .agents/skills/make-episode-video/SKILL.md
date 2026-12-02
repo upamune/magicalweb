@@ -117,6 +117,11 @@ nohup bun scripts/render-episode.mjs N > /tmp/render-N.log 2>&1 &
   （OGP と同じ組版エンジン。単体で作り直すなら リポジトリルートで `bun scripts/generate-og.jsx --thumbnail N`）
 - 落ちても同じコマンドで続きから再開できる。デザインを変えたときは `out/episode-N-chunks/` を消してから
 - チャンクは `out/episode-N-chunks/<ハッシュ>/` に書かれる。進捗はログの `Rendered` 行で見る
+- 実写区間の無い回は、タイトルを描かない土台（`EpisodeBase`）と透明背景のタイトル層（`EpisodeTitle`、
+  `out/episode-N-title/<ハッシュ>/`）を別に描き、ffmpeg で重ねて再エンコードする。土台のハッシュは
+  話数・タイトル・日付を含まないので、**タイトルだけ変わったときは meta.json のタイトルを直して手順 2 → 5 を
+  同じコマンドで流せばよい**（土台は全チャンク skip、タイトル層と重ね直しだけ。37分の #307 で 2分半。全部描くと 20分強）。
+  チャンクを消す必要はない
 - **完了 = `render-episode.mjs` のプロセスが終わり、かつ `ffprobe` の長さが音声と一致**。ファイルの出現で判定しない
   （#301 で結合途中の MP4 を LISTEN に上げた）。全編デコード（`ffmpeg -v error -i … -f null -`）でエラーが無いことと、
   後半のフレーム（`ffmpeg -ss 2000 -i out/magicalfm-N-episode.mp4 -frames:v 1 check.png`）で崩れがないかも見る
@@ -146,6 +151,8 @@ nohup bun scripts/render-episode.mjs N > /tmp/render-N.log 2>&1 &
     `--schedule` は予約（自動公開）になるので、頼まれたときだけ
   - 作成後の差し替えは `--update`（動画・サムネイル・タイトル・説明）。状態は `out/listen-draft-<ファイル名>.json` に
     ファイル名ごとに残るので、mp3 で作った回を mp4 にするときは `episodeId` などをコピーした状態ファイルを先に作る
+  - LISTEN 上でタイトルが直されたら: `GET /api/v1/episodes/<id>` でタイトルを取り、meta.json とサムネイルを直して
+    手順 2 → 5（土台は使い回し）→ `listen-draft.mjs … --update`。`--title` を付けなければ LISTEN 側のタイトル・説明には触らない
 - Spotify へは Spotify for Creators の「エピソード」→ 三点メニュー →「動画をアップロード」で手で上げる
   （公開 API が無くブラウザ操作のみ。RSS は LISTEN のままでよく、動画は Spotify 内だけで再生される）。
   このときサムネイルを求められるので `out/magicalfm-N-thumbnail.png` を渡す

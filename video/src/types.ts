@@ -33,6 +33,10 @@ export interface ClipData {
 	pages: CaptionPage[];
 }
 
+// フル尺の描き分け。base はタイトルを描かない土台、title は透明背景にタイトルだけ。
+// render-episode.mjs が両者を重ねるので、タイトルを変えても土台は描き直さずに済む
+export type EpisodeLayer = "full" | "base" | "title";
+
 // フル尺ビデオポッドキャスト（横1920×1080）用。scripts/build-episode.mjs が生成する
 export interface EpisodeVideoSegment {
 	file: string;

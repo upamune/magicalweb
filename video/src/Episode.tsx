@@ -12,9 +12,12 @@ import {
 	findActiveVideoSegment,
 	validateVideoSegments,
 } from "./episode/videoTimeline.mjs";
-import type { EpisodeData } from "./types";
+import type { EpisodeData, EpisodeLayer } from "./types";
 
-export const Episode: React.FC<{ data: EpisodeData }> = ({ data }) => {
+export const Episode: React.FC<{ data: EpisodeData; layer?: EpisodeLayer }> = ({
+	data,
+	layer = "full",
+}) => {
 	const frame = useCurrentFrame();
 	const { fps } = useVideoConfig();
 	const t = frame / fps;
@@ -25,9 +28,11 @@ export const Episode: React.FC<{ data: EpisodeData }> = ({ data }) => {
 		<AbsoluteFill>
 			<Audio src={staticFile(data.audioFile)} />
 			{segment ? (
-				<StreetVideoView data={data} segment={segment} t={t} />
+				layer !== "title" && (
+					<StreetVideoView data={data} segment={segment} t={t} />
+				)
 			) : (
-				<ClassicEpisodeView data={data} t={t} />
+				<ClassicEpisodeView data={data} t={t} layer={layer} />
 			)}
 		</AbsoluteFill>
 	);

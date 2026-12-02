@@ -92,6 +92,10 @@ bun scripts/render-episode.mjs 278        # 2000フレームずつ分割レン�
 - 24fps の 45分エピソードで約 64,000 フレーム。M系Mac で 1 時間強かかる（約 15 フレーム/秒）。
   一発の `remotion render` は数千フレームで Chrome がメモリ不足で落ちる（Target closed）ので、
   `render-episode.mjs` がチャンク分割して ffmpeg で結合する。落ちても同じコマンドで再開できる
+- 実写区間の無い回は、タイトルを描かない土台（`EpisodeBase`）と透明背景のタイトル層（`EpisodeTitle`）を
+  別に描いて ffmpeg で重ねる。土台のキャッシュは話数・タイトル・日付に左右されないので、
+  公開前にタイトルが変わっても `build-episode.mjs` → `render-episode.mjs` を流し直すだけで済む（37分の回で約2分半）。
+  チャンクのキャッシュキーには結合のしかたを含めないので、`render-episode.mjs` の結合部分を直しても土台は描き直さない
 
 ### 4c. LISTEN に下書きを作る
 

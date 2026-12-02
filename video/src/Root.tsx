@@ -73,19 +73,30 @@ export const RemotionRoot: React.FC = () => {
 				height={1920}
 				defaultProps={{ data }}
 			/>
-			<Composition
-				id="Episode"
-				component={Episode}
-				durationInFrames={Math.ceil(episodePlaceholder.durationSec * 24)}
-				fps={24}
-				width={1920}
-				height={1080}
-				defaultProps={{ data: episodePlaceholder }}
-				calculateMetadata={({ props }) => ({
-					durationInFrames: Math.ceil(props.data.durationSec * props.data.fps),
-					fps: props.data.fps,
-				})}
-			/>
+			{(
+				[
+					["Episode", "full"],
+					["EpisodeBase", "base"],
+					["EpisodeTitle", "title"],
+				] as const
+			).map(([id, layer]) => (
+				<Composition
+					key={id}
+					id={id}
+					component={Episode}
+					durationInFrames={Math.ceil(episodePlaceholder.durationSec * 24)}
+					fps={24}
+					width={1920}
+					height={1080}
+					defaultProps={{ data: episodePlaceholder, layer }}
+					calculateMetadata={({ props }) => ({
+						durationInFrames: Math.ceil(
+							props.data.durationSec * props.data.fps,
+						),
+						fps: props.data.fps,
+					})}
+				/>
+			))}
 			<Composition
 				id="LocationLabelAsset"
 				component={LocationLabel}
